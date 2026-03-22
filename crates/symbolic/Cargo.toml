@@ -1,0 +1,28 @@
+[package]
+name    = "argus-symbolic"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+argus-common        = { workspace = true }
+argus-bytecode      = { workspace = true }
+argus-cfg           = { workspace = true }
+argus-ir            = { workspace = true }
+argus-deobfuscation = { workspace = true }
+
+z3         = { workspace = true }
+petgraph   = { workspace = true }
+thiserror  = { workspace = true }
+anyhow     = { workspace = true }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+indexmap   = { workspace = true }
+smallvec   = { workspace = true }
+ruint      = { workspace = true }
+dashmap    = { workspace = true }
+once_cell  = { workspace = true }
+itertools  = { workspace = true }
+sha3 = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

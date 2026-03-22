@@ -1,0 +1,20 @@
+[package]
+name    = "argus-detectors"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+argus-common = { workspace = true }
+argus-ir     = { workspace = true }
+
+thiserror  = { workspace = true }
+anyhow     = { workspace = true }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+tracing    = { workspace = true }
+ruint      = { workspace = true }
+hex        = { workspace = true }
+indexmap   = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

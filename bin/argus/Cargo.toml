@@ -1,0 +1,32 @@
+[package]
+name    = "argus"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "argus"
+path = "src/main.rs"
+
+[dependencies]
+argus-common        = { workspace = true }
+argus-bytecode      = { workspace = true }
+argus-cfg           = { workspace = true }
+argus-ir            = { workspace = true }
+argus-deobfuscation = { workspace = true }
+argus-symbolic      = { workspace = true }
+argus-concolic      = { workspace = true }
+argus-taint         = { workspace = true }
+argus-detectors     = { workspace = true }
+argus-exploit       = { workspace = true }
+argus-chain         = { workspace = true }
+
+tokio      = { workspace = true }
+clap       = { workspace = true }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+tracing    = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow     = { workspace = true }
+hex        = { workspace = true }
+ruint      = { workspace = true }
+z3         = { workspace = true }

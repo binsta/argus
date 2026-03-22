@@ -1,0 +1,21 @@
+[package]
+name    = "argus-ir"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+argus-common   = { workspace = true }
+argus-bytecode = { workspace = true }
+argus-cfg      = { workspace = true }
+
+petgraph   = { workspace = true }
+thiserror  = { workspace = true }
+anyhow     = { workspace = true }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+indexmap   = { workspace = true }
+smallvec   = { workspace = true }
+ruint      = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

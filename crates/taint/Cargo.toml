@@ -1,0 +1,19 @@
+[package]
+name    = "argus-taint"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+argus-common   = { workspace = true }
+argus-ir       = { workspace = true }
+argus-symbolic = { workspace = true }
+argus-detectors = { workspace = true }
+
+z3         = { workspace = true }
+thiserror  = { workspace = true }
+anyhow     = { workspace = true }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+tracing    = { workspace = true }
+ruint      = { workspace = true }
+hex        = { workspace = true }

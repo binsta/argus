@@ -2,161 +2,232 @@
 
 **A**utomated **R**untime **G**uard for **U**nverified **S**mart contracts
 
-ARGUS is a smart contract security research tool designed to analyze EVM bytecode and automatically detect vulnerabilities in closed-source contracts.
+ARGUS is a Rust implementation of the SKANF security analysis system
+(["Insecurity Through Obscurity: Veiled Vulnerabilities in Closed-Source
+Contracts"](https://arxiv.org/abs/2504.13398), Yang et al., 2025).
 
-The system focuses on uncovering vulnerabilities that are difficult to detect using traditional source-code analyzers.
-
-## ARGUS combines:
-
-- bytecode analysis
-- control flow reconstruction
-- symbolic execution
-- exploit generation
-
-to identify exploitable vulnerabilities in smart contracts.
+It detects asset-management vulnerabilities in closed-source and obfuscated
+EVM smart contracts, automatically generates exploit calldata, and validates
+exploits against a local fork of the chain — all without requiring source
+code or ABI.
 
 ---
 
-## Motivation
+## How it works
 
-A large number of smart contracts deployed on blockchain networks are closed-source or obfuscated.
+ARGUS runs a three-stage pipeline directly on EVM bytecode:
 
-Traditional security tools rely on source code and cannot analyze these contracts effectively.
-
-ARGUS addresses this challenge by operating directly on EVM bytecode, enabling security analysis even when source code is unavailable.
-
----
-
-## Goals
-
-ARGUS aims to provide:
-
-- bytecode-level vulnerability analysis
-- automatic detection of security flaws
-- exploit generation for reproducible security testing
-- research tooling for smart contract security
-
----
-
-### Architecture
-
-ARGUS consists of several analysis modules:
 ```
-argus/
-├── bytecode/
-├── cfg/
-├── symbolic/
-├── detectors/
-├── exploit/
-└── cli/
+Stage A — Deobfuscation
+  Detect indirect JUMP/JUMPI instructions driven by CALLDATA, MLOAD,
+  SLOAD, or CALLVALUE.  Insert a branch table at offset 0xe000 that
+  converts all indirect jumps to direct ones, making the control flow
+  statically analysable.
+
+Stage B — Vulnerability detection
+  Lift the deobfuscated bytecode to a Three-Address Code (TAC) IR.
+  Run concolic execution guided by historical on-chain transactions
+  as seed inputs.  At every reached CALL instruction, perform
+  byte-level taint analysis to determine whether an adversary can
+  control the target address, function selector, destination, or amount.
+
+Stage C — Exploit generation and validation
+  Re-run concolic execution with adversary constraints applied
+  (target = ERC-20 token, selector = transfer, destination = attacker).
+  Extract a concrete calldata solution from the Z3 model.
+  Replay the transaction in a revm fork-state and confirm a Transfer
+  or Approval event was emitted.
 ```
-## Modules
-
-bytecode
-
-Parses raw EVM bytecode into structured instructions.
-
-`cfg`
-
-Reconstructs the control flow graph of the contract.
-
-`symbolic`
-
-Performs symbolic and concolic execution to explore contract behavior.
-
-`detectors`
-
-Implements vulnerability detection rules.
-
-Examples include:
-
-- authorization flaws
-- unsafe external calls
-- misuse of transaction context
-
-`exploit`
-
-Automatically generates exploit transactions for discovered vulnerabilities.
-
-`cli`
-
-Command-line interface for running contract analysis.
 
 ---
 
-### Example Usage
+## Requirements
 
-argus analyze 0xContractAddress
+| Dependency | Notes |
+|---|---|
+| Rust 1.75+ | `rustup update stable` |
+| libz3 | Bundled via `z3` crate (`static-link-z3` feature) |
+| Ethereum archive node | Required for live analysis — Erigon, Nethermind, or Reth with `--http.api trace` |
 
-Example output:
-
-[ARGUS] Vulnerability detected
-
-Type: Authorization flaw
-Location: `function withdraw()`
-
-Exploit generated successfully.
+No Python, no Soufflé, no Gigahorse required.
 
 ---
 
-### Supported Analysis
+## Installation
 
-ARGUS aims to detect vulnerabilities such as:
+```bash
+git clone https://github.com/binsta/argus
+cd argus
+cargo build --release
+```
 
-- authorization bypass
-- unsafe external calls
-- transaction-context misuse
-- asset draining patterns
-
----
-
-### Exploit Generation
-
-For confirmed vulnerabilities, ARGUS can automatically produce:
-
-- exploit calldata
-- transaction parameters
-- Solidity proof-of-concept tests
-
-This allows security researchers to reproduce issues quickly.
+The binary is at `target/release/argus`.
 
 ---
 
-### Roadmap
+## Usage
 
-- bytecode parser
-- control flow graph reconstruction
-- symbolic execution engine
-- automated exploit synthesis
-- integration with local testing environments
+### Analyse a contract
+
+#### Baseline mode — fully symbolic calldata
+```bash
+argus analyze \
+  --address 0xDEAD...BEEF \
+  --block   20000000 \
+  --rpc     http://localhost:8545
+```
+
+#### Concolic mode — seed from a historical transaction
+```bash
+argus analyze \
+  --address 0xDEAD...BEEF \
+  --block   20000000 \
+  --rpc     http://localhost:8545 \
+  --tx      0xabc...123
+```
+#### Skip exploit generation (detection only)
+
+```bash
+argus analyze \
+  --address 0xDEAD...BEEF \
+  --block   20000000 \
+  --rpc     http://localhost:8545 \
+  --no-exploit
+```
+
+Output is written to `output.json` by default (`--output <path>` to change).
+
+#### Inspect deobfuscation
+
+```bash
+argus deobfuscate \
+  --address 0xDEAD...BEEF \
+  --block   20000000 \
+  --rpc     http://localhost:8545
+```
+
+### Disassemble
+
+```bash
+argus disasm \
+  --address 0xDEAD...BEEF \
+  --block   20000000 \
+  --rpc     http://localhost:8545
+```
 
 ---
 
-### Applications
+### Output format
 
-ARGUS can be used for:
+```json
+{
+  "verified": [
+    {
+      "call_pc": 420,
+      "block": 20000000,
+      "is_sensitive": true,
+      "taint_flags": {
+        "contract_tainted": false,
+        "selector_tainted": false,
+        "destination_tainted": true,
+        "amount_tainted": true
+      },
+      "contract_solution": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+      "selector_solution": "0xa9059cbb",
+      "destination_solution": "*",
+      "amount_solution": "*"
+    }
+  ],
+  "unverified": [],
+  "exploits": [
+    {
+      "target_address": "0xDEAD...BEEF",
+      "calldata": "0xa9059cbb...",
+      "token_address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+      "amount_drained": "0xde0b6b3a7640000",
+      "validated": true
+    }
+  ],
+  "process_time": 38.4
+}
+```
 
-- smart contract security research
-- vulnerability discovery
-- blockchain forensics
-- automated auditing pipelines
+A `"*"` value means the parameter is adversary-controlled.
+A concrete address or selector means it is fixed but risky.
 
 ---
 
-### Disclaimer
+## Crate structure
 
-ARGUS is a research tool intended for security analysis and educational purposes.
-
-It should only be used to analyze contracts where you have permission to perform testing.
+```tree
+crates/
+├── common/          Shared types, error enum, ERC-20 constants
+├── bytecode/        Opcode table, disassembler, CBOR metadata stripper
+├── cfg/             Basic-block builder, petgraph CFG, call graph
+├── ir/              TAC lifter — EVM stack → register-based SSA IR
+├── deobfuscation/   Indirect-jump detector, branch table injector
+├── symbolic/        Z3 symbolic state, SimManager, DFS/directed/priority
+│                    exploration, lambda memory, partial-concrete storage
+├── concolic/        Seed extractor (trace_replayTransaction), concolic
+│                    driver, branch-table path limiter
+├── taint/           CalldataToCallTarget taint analysis
+├── detectors/       Vulnerability oracle, VulnerabilityReport types
+├── exploit/         AEG calldata synthesis, revm fork-state validator
+└── chain/           RPC provider (reqwest), bytecode and trace fetching
+```
 
 ---
 
-### Contributing
+## Tracked ERC-20 tokens
 
-Contributions from security researchers and Rust developers are welcome.
+ARGUS targets the seven tokens used in the paper's loss estimation (Table 1):
+WETH, USDT, USDC, WBTC, DAI, UNI, LINK.
+
+Add more by extending `SENSITIVE_TOKENS` in `crates/common/src/constants.rs`.
 
 ---
 
-### License
+## Environment variables
 
-MIT License
+| Variable | Default | Description |
+|---|---|---|
+| `ARGUS_ADDRESS` | — | Contract address |
+| `ARGUS_BLOCK` | `latest` | Reference block |
+| `ARGUS_RPC` | `http://127.0.0.1:8545` | RPC endpoint |
+| `RUST_LOG` | — | Log level (`info`, `debug`, `trace`) |
+
+---
+
+## Running tests
+
+```bash
+cargo test --workspace
+```
+
+Tests are unit tests only — no live RPC required.
+
+---
+
+## Research basis
+
+This tool is a Rust implementation of the techniques described in:
+
+> **Insecurity Through Obscurity: Veiled Vulnerabilities in Closed-Source Contracts**
+> Sen Yang, Kaihua Qin, Aviv Yaish, Fan Zhang
+> arXiv:2504.13398 — September 2025
+
+The original Python implementation (SKANF) is built on Gigahorse and Greed.
+ARGUS replaces both with a self-contained Rust pipeline.
+
+---
+
+## Disclaimer
+
+ARGUS is a security research tool.
+Only use it to analyse contracts where you have permission to perform testing.
+
+---
+
+## License
+
+MIT
